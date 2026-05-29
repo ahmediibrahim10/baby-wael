@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baby Wael | Fun Gender Reveal!</title>
+    
+    <!-- Playful Baby Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;700;800&family=Fredoka+One&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Fredoka One"', 'cursive'],
+                        body: ['"Baloo 2"', 'cursive'],
+                    },
+                    colors: {
+                        baby: {
+                            blue: '#AEC6CF',
+                            pink: '#FFB7B2',
+                            yellow: '#FDFD96',
+                            green: '#77DD77',
+                            purple: '#CBAACB'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FAFAFA;
+            background-image: 
+                radial-gradient(#FFB7B2 2px, transparent 2px),
+                radial-gradient(#AEC6CF 2px, transparent 2px);
+            background-size: 60px 60px;
+            background-position: 0 0, 30px 30px;
+            overflow-x: hidden;
+        }
+
+        /* Buttons & Animations */
+        .btn-toy { transition: all 0.1s ease; box-shadow: 0 6px 0 rgba(0,0,0,0.1); }
+        .btn-toy:active { transform: translateY(6px); box-shadow: 0 0px 0 rgba(0,0,0,0.1); }
+        .bounce-fun { animation: bounce-custom 2s infinite ease-in-out alternate; }
+        @keyframes bounce-custom { 0% { transform: translateY(0) rotate(-2deg); } 100% { transform: translateY(-15px) rotate(2deg); } }
+
+        /* Secret Keeper Modal */
+        #secret-keeper-modal {
+            position: fixed; inset: 0; z-index: 100;
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+            display: flex; align-items: center; justify-content: center; flex-direction: column;
+        }
+
+        /* Pump & Pop Balloon */
+        .balloon-container { position: relative; height: 400px; display: flex; align-items: center; justify-content: center; }
+        .balloon {
+            width: 150px; height: 180px;
+            border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+            position: relative; box-shadow: inset -10px -10px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer; z-index: 10;
+        }
+        /* Dynamic Balloon Color */
+        .balloon-neutral { background: radial-gradient(circle at 30% 30%, #fff, #FDFD96, #eab308); }
+        .balloon-neutral::after { border-bottom-color: #eab308; }
+        
+        .balloon::after {
+            content: ''; position: absolute; bottom: -12px; left: 50%;
+            transform: translateX(-50%); width: 0; height: 0;
+            border-left: 10px solid transparent; border-right: 10px solid transparent;
+            border-bottom: 15px solid;
+        }
+        .string { position: absolute; width: 2px; height: 100px; background: #cbd5e1; bottom: -110px; left: 50%; z-index: 9; }
+        
+        .balloon-pop-effect { animation: pop 0.2s ease-out forwards; }
+        @keyframes pop { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: 1; } 100% { transform: scale(2); opacity: 0; display: none; } }
+        
+        .result-screen {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            opacity: 0; transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 20;
+        }
+        .result-screen.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    </style>
+</head>
+<body class="font-body text-gray-700">
+
+    <!-- SECRET KEEPER SETUP MODAL (Only shows if gender is not set in URL) -->
+    <div id="secret-keeper-modal" class="hidden px-6 text-center">
+        <h2 class="font-display text-4xl text-gray-800 mb-2">🤫 Secret Keeper Portal</h2>
+        <p class="text-gray-500 mb-8 font-bold">Are you the Doctor or the trusted friend? Set the result here to generate the final link for the parents.</p>
+        
+        <div class="flex gap-4 justify-center mb-8">
+            <button onclick="generateLink('boy')" class="btn-toy bg-baby-blue text-white font-display text-2xl px-8 py-4 rounded-3xl border-4 border-white">
+                👦 It's a BOY
+            </button>
+            <button onclick="generateLink('girl')" class="btn-toy bg-baby-pink text-white font-display text-2xl px-8 py-4 rounded-3xl border-4 border-white">
+                👧 It's a GIRL
+            </button>
+        </div>
+
+        <div id="link-container" class="hidden bg-gray-100 p-4 rounded-xl border-2 border-dashed border-gray-300 max-w-lg w-full">
+            <p class="text-sm text-gray-500 mb-2 font-bold">Copy this link and send it to the parents:</p>
+            <input type="text" id="generated-link" readonly class="w-full bg-white p-3 rounded border border-gray-200 text-center font-bold text-gray-700 mb-3 outline-none">
+            <button onclick="copyLink()" class="btn-toy bg-baby-yellow text-gray-800 font-bold px-6 py-2 rounded-full border-2 border-white">
+                Copy Link 📋
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN WEBSITE CONTENT -->
+    <div id="main-content" class="opacity-0 transition-opacity duration-500">
+        <!-- Header -->
+        <header class="pt-10 pb-20 px-6 text-center relative z-10">
+            <div class="max-w-3xl mx-auto mt-10">
+                <div class="bounce-fun mb-6 text-6xl">🧸 🧷 🦆</div>
+                <h1 class="font-display text-5xl md:text-7xl text-gray-800 mb-6 drop-shadow-sm leading-tight">
+                    Boy or Girl? <br>
+                    <span class="text-baby-blue">Blue</span> or <span class="text-baby-pink">Pink</span>?
+                </h1>
+                <p class="text-xl md:text-2xl text-gray-600 mb-10 font-medium">
+                    Get ready for the cutest reveal party in Cairo!
+                </p>
+                <a href="#reveal" class="btn-toy bg-baby-yellow text-gray-800 font-display text-2xl px-10 py-4 rounded-full inline-block border-4 border-white">
+                    LET'S PLAY! 🎈
+                </a>
+            </div>
+        </header>
+
+        <!-- The Reveal Section -->
+        <section id="reveal" class="py-24 px-6 relative z-10 bg-white/50 backdrop-blur-sm border-y-4 border-white">
+            <div class="max-w-3xl mx-auto text-center">
+                <h2 class="font-display text-4xl md:text-5xl text-gray-800 mb-4">Pop the Giant Balloon!</h2>
+                <p class="text-xl text-gray-500 mb-10 font-medium">Keep pumping the air until it pops!</p>
+
+                <div class="bg-white rounded-3xl p-10 border-4 border-gray-100 shadow-xl relative overflow-hidden">
+                    <div class="balloon-container">
+                        <div id="the-balloon" class="balloon balloon-neutral flex items-center justify-center text-white font-display text-2xl shadow-xl">
+                            <span id="pump-count" class="drop-shadow-md">5 left!</span>
+                            <div class="string"></div>
+                        </div>
+                    </div>
+
+                    <button id="pump-btn" class="btn-toy bg-gray-800 text-white font-display text-2xl px-12 py-4 rounded-full mt-8 border-4 border-white z-20 relative">
+                        PUMP AIR 🌬️
+                    </button>
+
+                    <!-- Dynamic Result Screen -->
+                    <div id="reveal-result" class="result-screen bg-white p-10 rounded-3xl border-4 shadow-2xl w-full max-w-md">
+                        <h3 class="font-display text-3xl text-gray-500 mb-2">It's a beautiful...</h3>
+                        <h1 id="dynamic-gender" class="font-display text-7xl mb-4 animate-bounce">GENDER!</h1>
+                        <div id="dynamic-name-box" class="text-white text-4xl font-display py-4 rounded-2xl border-4">
+                            <span id="dynamic-name">NAME</span> 👑
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Scripts for Secret Keeper & Reveal Logic -->
+    <script>
+        // 1. Check URL Parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const genderParam = urlParams.get('g'); // expects 'boy' or 'girl'
+        
+        const modal = document.getElementById('secret-keeper-modal');
+        const mainContent = document.getElementById('main-content');
+
+        // Dynamic Variables based on gender
+        let resultConfig = {};
+
+        if (!genderParam) {
+            // Mode 1: Secret Keeper Setup (No gender set yet)
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        } else {
+            // Mode 2: Guest Mode (Gender is set)
+            mainContent.classList.remove('opacity-0');
+            
+            if (genderParam === 'boy') {
+                resultConfig = {
+                    text: "BOY!",
+                    colorClass: "text-baby-blue",
+                    bgClass: "bg-baby-blue",
+                    borderColor: "border-blue-300",
+                    name: "Baby Wael",
+                    confetti: ['#AEC6CF', '#3b82f6', '#ffffff', '#e2e8f0']
+                };
+            } else if (genderParam === 'girl') {
+                resultConfig = {
+                    text: "GIRL!",
+                    colorClass: "text-baby-pink",
+                    bgClass: "bg-baby-pink",
+                    borderColor: "border-pink-300",
+                    name: "MARIAM",
+                    confetti: ['#FFB7B2', '#f43f5e', '#ffffff', '#fce7f3']
+                };
+            }
+            
+            // Setup the result UI dynamically
+            document.getElementById('reveal-result').classList.add(resultConfig.borderColor);
+            document.getElementById('dynamic-gender').innerText = resultConfig.text;
+            document.getElementById('dynamic-gender').classList.add(resultConfig.colorClass);
+            
+            const nameBox = document.getElementById('dynamic-name-box');
+            nameBox.classList.add(resultConfig.bgClass, resultConfig.borderColor);
+            document.getElementById('dynamic-name').innerText = resultConfig.name;
+        }
+
+        // 2. Secret Keeper Link Generator
+        function generateLink(selectedGender) {
+            const baseUrl = window.location.href.split('?')[0];
+            const finalUrl = `${baseUrl}?g=${selectedGender}`;
+            
+            document.getElementById('link-container').classList.remove('hidden');
+            document.getElementById('generated-link').value = finalUrl;
+        }
+
+        function copyLink() {
+            const linkInput = document.getElementById('generated-link');
+            linkInput.select();
+            document.execCommand('copy');
+            alert("Link copied! Send it to the parents safely 🤫");
+        }
+
+        // 3. Pump & Pop Logic
+        let taps = 0;
+        const maxTaps = 5;
+        const balloon = document.getElementById('the-balloon');
+        const pumpBtn = document.getElementById('pump-btn');
+        const countText = document.getElementById('pump-count');
+        const resultScreen = document.getElementById('reveal-result');
+        let isPopped = false;
+
+        function pumpBalloon() {
+            if (isPopped) return;
+            taps++;
+            
+            const scale = 1 + (taps * 0.15);
+            balloon.style.transform = `scale(${scale})`;
+            
+            const tapsLeft = maxTaps - taps;
+            countText.innerText = tapsLeft > 0 ? `${tapsLeft} left!` : "POP!";
+
+            balloon.style.left = (Math.random() * 10 - 5) + 'px';
+            setTimeout(() => balloon.style.left = '0px', 100);
+
+            if (taps >= maxTaps) {
+                popIt();
+            }
+        }
+
+        function popIt() {
+            isPopped = true;
+            pumpBtn.style.display = 'none';
+            balloon.classList.add('balloon-pop-effect');
+            
+            setTimeout(() => {
+                balloon.style.display = 'none';
+                resultScreen.classList.add('show');
+                fireConfetti();
+            }, 200);
+        }
+
+        pumpBtn.addEventListener('click', pumpBalloon);
+        balloon.addEventListener('click', pumpBalloon);
+
+        function fireConfetti() {
+            const duration = 4000;
+            const end = Date.now() + duration;
+            const colors = resultConfig.confetti || ['#ffffff'];
+
+            (function frame() {
+                confetti({
+                    particleCount: 15,
+                    angle: 60,
+                    spread: 60,
+                    origin: { x: 0, y: 0.8 },
+                    colors: colors
+                });
+                confetti({
+                    particleCount: 15,
+                    angle: 120,
+                    spread: 60,
+                    origin: { x: 1, y: 0.8 },
+                    colors: colors
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+    </script>
+</body>
+</html>
